@@ -274,12 +274,15 @@ def _strip_assistant_boilerplate(question: str) -> tuple[str, bool]:
     """Strip ReadingAssistant instructions/excerpt suffix while flagging assistant prompts."""
     lower = question.lower()
     is_assistant = (
-        "distinguish interpretation from translation" in lower or "partial source excerpt" in lower
+        "distinguish interpretation from translation" in lower
+        or "keep literal meaning and interpretation distinct" in lower
+        or "partial source excerpt" in lower
     )
     if not is_assistant:
         return question, False
     head = re.split(
-        r"(?:\bpartial source excerpt\b|distinguish interpretation from translation|\banswer in\b)",
+        r"(?:\bpartial source excerpt\b|distinguish interpretation from translation|"
+        r"keep literal meaning and interpretation distinct|\banswer in\b)",
         question,
         maxsplit=1,
         flags=re.IGNORECASE,
@@ -580,6 +583,16 @@ class QABankService:
             return None
 
         match_q, is_assistant = _strip_assistant_boilerplate(question)
+        if is_assistant:
+            prompt_header = re.split(
+                r"partial source excerpt", question, maxsplit=1, flags=re.IGNORECASE
+            )[0]
+            if re.search(
+                r"\((?:traditional\s+commentar|परंपरागत\s+टीका|[^)]*commentar|[^)]*टीका)[^)]*\)",
+                prompt_header,
+                re.IGNORECASE,
+            ):
+                return None
         refs = explicit_references(match_q, maximum=4)
         if len(refs) > 1:
             return None
@@ -616,7 +629,17 @@ class QABankService:
                     f"vishnu_section_{ref['partNumber']}_{ref['sectionNumber']}"
                 )
             elif ref["type"] == "ramayana":
-                target_idx = self.citation_to_cluster.get(ref_id)
+                if ref.get("shlokaNumber") == 1:
+                    candidate_idx = self.cluster_by_id.get(
+                        f"ramayana_sarga_{ref['kandaNumber']}_{ref['sarga']}"
+                    )
+                    if candidate_idx is None:
+                        candidate_idx = self.citation_to_cluster.get(ref_id)
+                    if (
+                        candidate_idx is not None
+                        and self.clusters[candidate_idx].get("type") == "ramayana_sarga"
+                    ):
+                        target_idx = candidate_idx
 
             if target_idx is not None and (
                 is_assistant or not self._extra_unknown_terms(match_q, target_idx)

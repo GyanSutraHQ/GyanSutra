@@ -213,3 +213,64 @@ async def test_qabank_hinglish_queries(enable_qabank, store, provider):
     finally:
         await rag.close()
         embeddings.close()
+
+
+@pytest.mark.asyncio
+async def test_ramayana_3_1_1_and_assistant_commentary_routing(enable_qabank, store, provider):
+    gen_factory, calls, _ = provider
+    embeddings = LocalScriptureEmbeddings()
+    rag = RagService(store, embeddings, gen_factory())
+    qa = rag.qa_bank
+    try:
+        explain_translation = (
+            "For Valmiki Ramayana 3.1.1 · Aranya Kanda, Sarga 1, Shloka 1, explain it in plain, "
+            "simple language in two or three short sentences (Translation). Answer in English. "
+            "Keep literal meaning and interpretation distinct; do not invent details. "
+            "Partial source excerpt:\nआत्मवान् selfpossessed, दुर्धर्षः invincible रामः Rama"
+        )
+        summarize_translation = (
+            "For Valmiki Ramayana 3.1.1 · Aranya Kanda, Sarga 1, Shloka 1, give a concise summary "
+            "(Translation). Answer in English. Keep literal meaning and interpretation distinct; "
+            "do not invent details. Partial source excerpt:\nआत्मवान् selfpossessed"
+        )
+        explain_explanation = (
+            "For Valmiki Ramayana 3.1.1 · Aranya Kanda, Sarga 1, Shloka 1, explain it in plain, "
+            "simple language in two or three short sentences (Explanation). Answer in English. "
+            "Keep literal meaning and interpretation distinct; do not invent details. "
+            "Partial source excerpt:\nThe invincible and selfpossessed Rama entered"
+        )
+        for prompt in (explain_translation, summarize_translation, explain_explanation):
+            assert direct_request(prompt) is False
+            res = await rag.ask(prompt)
+            assert res["answered"] is True
+            assert res["reason"] == "qa_bank_match"
+            assert "Dandaka" in res["answer"]
+            assert "hermitages" in res["answer"]
+            assert "आत्मवान्" not in res["answer"]
+            assert " ; " not in res["answer"]
+            assert any(c["id"] == "valmiki-ramayana_3_1_1" for c in res["citations"])
+
+        natural = await rag.ask("Explain the translation of Valmiki Ramayana 3.1.1")
+        assert natural["answered"] is True
+        assert natural["reason"] == "qa_bank_match"
+
+        assert calls == []
+        assert store.nearest.await_count == 0
+
+        commentary_prompt = (
+            "For Bhagavad Gita 2.47, explain it in plain, simple language in two or three short "
+            "sentences (Traditional commentaries: Sridhara Swami). Answer in English. "
+            "Keep literal meaning and interpretation distinct; do not invent details. "
+            "Partial source excerpt:\nCommentary excerpt"
+        )
+        assert await qa.match(commentary_prompt, None, "en", None, None) is None
+
+        shloka2_prompt = (
+            "For Valmiki Ramayana 3.1.2 · Aranya Kanda, Sarga 1, Shloka 2, explain it in plain, "
+            "simple language (Translation). Answer in English. Keep literal meaning and "
+            "interpretation distinct; do not invent details. Partial source excerpt:\n..."
+        )
+        assert await qa.match(shloka2_prompt, None, "en", None, None) is None
+    finally:
+        await rag.close()
+        embeddings.close()

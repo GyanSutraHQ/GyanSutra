@@ -40,6 +40,7 @@ from .text import (
     direct_request,
     explicit_references,
     follow_up,
+    is_word_gloss,
     modernize,
     normalize_question,
     rerank,
@@ -100,8 +101,13 @@ def extractive_answer(question, verses, reason="generation_unavailable", languag
             return POLICY["unavailable"][language]
         ref = verse_reference(primary)
         translation = modernize(primary.get("translationEnglish") or "")
+        use_translation = (
+            bool(translation)
+            and not is_word_gloss(translation)
+            and normalize_question(translation) != normalize_question(explanation)
+        )
         parts = []
-        if translation:
+        if use_translation:
             parts.append(f"In **{ref}** [S1], the text states: {truncate(translation, 280)}")
             parts.append(truncate(explanation, 460))
         else:

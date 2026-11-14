@@ -30,7 +30,13 @@ import numpy as np
 from gyansutra.config import ROOT
 from gyansutra.corpus import gita_records, ramayana_records, vishnu_records
 from gyansutra.embedding import LocalScriptureEmbeddings
-from gyansutra.text import clean_commentary, modernize, repair_ocr_text, truncate
+from gyansutra.text import (
+    clean_commentary,
+    is_word_gloss,
+    modernize,
+    repair_ocr_text,
+    truncate,
+)
 
 DATA_DIR = ROOT / "data"
 OUTPUT_BANK = DATA_DIR / "qa_bank.json.gz"
@@ -128,7 +134,7 @@ def _strip_verse_prefix(value: str) -> str:
 
 def _clean_english(value: str, fallback: str = "") -> str:
     text = _strip_verse_prefix(value)
-    if re.search(r"[\u0900-\u097F]", text) and "," in text and ":" in text:
+    if is_word_gloss(text):
         # Word-by-word Sanskrit gloss string; avoid using as clean prose if fallback exists.
         text = ""
     if not text and fallback:
@@ -239,6 +245,7 @@ def _compact_record(doc_id: str, payload: dict) -> dict:
         )
         if clean_prose and (
             not record.get("translationEnglish")
+            or is_word_gloss(record.get("translationEnglish"))
             or re.search(r"[\u0900-\u097F].*:", str(record.get("translationEnglish")))
         ):
             record["translationEnglish"] = clean_prose
@@ -571,7 +578,7 @@ def _build_ramayana_data(records_by_id: dict[str, dict], needed_cids: set[str] |
         for doc_id, payload in items:
             raw_comment = _clean_whitespace(str(payload.get("comments") or ""))
             if raw_comment and not comment:
-                comment = modernize(raw_comment.replace("--", "; "))
+                comment = modernize(re.sub(r"\s*--\s*", "; ", raw_comment))
             exp = _clean_english(str(payload.get("explanationEnglish") or ""))
             if exp:
                 if best_doc_id == first_doc_id and len(explanations) == 0:
@@ -586,38 +593,66 @@ def _build_ramayana_data(records_by_id: dict[str, dict], needed_cids: set[str] |
             records_by_id[best_doc_id] = _compact_record(best_doc_id, best_payload)
             cids.append(best_doc_id)
 
+        first_opening = _clean_english(str(first_payload.get("explanationEnglish") or ""))
         summary = _sentence_clip(comment or " ".join(explanations), 360)
-        opening = _sentence_clip(" ".join(explanations), 320)
+        opening = _sentence_clip(first_opening or " ".join(explanations), 320)
+        summary_clean = summary.rstrip(".। ")
+        opening_clean = opening.rstrip(".। ")
         timeline = KANDA_TIMELINE.get(knum, f"during {kname} of the Valmiki Ramayana")
         s2_marker = "[S2]" if len(cids) > 1 else "[S1]"
+        opening_marker = "[S1]" if first_opening else s2_marker
         shloka_count = len(items)
 
         kanda_sargas[knum].append((snum, first_doc_id, summary, opening))
 
         what_ans = (
-            f"In Valmiki Ramayana, {kname}, Sarga {snum} ({shloka_count} shlokas), {summary} [S1]."
+            f"In Valmiki Ramayana, {kname}, Sarga {snum} ({shloka_count} shlokas), "
+            f"{summary_clean} [S1]."
         )
-        if opening and opening.lower() not in summary.lower():
-            what_ans += f' The opening lines relate: "{_sentence_clip(opening, 220)}" {s2_marker}.'
+        if opening_clean and opening_clean.lower() not in summary_clean.lower():
+            opening_snippet = _sentence_clip(opening_clean, 240).rstrip(". ")
+            what_ans += f' The opening lines relate: "{opening_snippet}" {opening_marker}.'
 
+        summary_ans = (
+            f"In Valmiki Ramayana, {kname}, Sarga {snum} ({shloka_count} shlokas): "
+            f"{summary_clean} [S1]."
+        )
+        if opening_clean and opening_clean.lower() not in summary_clean.lower():
+            opening_clip = _sentence_clip(opening_clean, 280).rstrip(". ")
+            summary_ans += f" Opening shloka 1: {opening_clip} {opening_marker}."
+
+        points_lines = [f"- **Core episode**: {summary_clean} [S1]."]
+        if opening_clean and opening_clean.lower() not in summary_clean.lower():
+            opening_bullet = _sentence_clip(opening_clean, 280).rstrip(". ")
+            points_lines.append(f"- **Opening shloka**: {opening_bullet} {opening_marker}.")
+        points_lines.append(
+            f"- **Context & takeaway**: This episode takes place {timeline}, "
+            f"highlighting steadiness, dharma, and resolve {s2_marker}."
+        )
+        points_ans = "\n".join(points_lines)
+
+        summary_short = _sentence_clip(summary_clean, 240).rstrip(". ")
         why_ans = (
             f"{kname}, Sarga {snum} is an integral episode {timeline} [S1]. "
-            f"It matters because it reveals how dharma, resolve, and character shape this turning point: {_sentence_clip(summary, 240)} {s2_marker}."
+            f"It matters because it reveals how dharma, resolve, and character shape this turning point: {summary_short} {s2_marker}."
         )
         how_ans = (
-            f"Sarga {snum} of {kname} unfolds across {shloka_count} shlokas: {_sentence_clip(summary, 240)} [S1]. "
+            f"Sarga {snum} of {kname} unfolds across {shloka_count} shlokas: {summary_short} [S1]. "
             f"From this episode, seekers draw steadiness, moral courage, and loyalty under testing circumstances {s2_marker}."
         )
         when_ans = (
             f"Valmiki Ramayana {kname}, Sarga {snum} takes place {timeline} [S1]. "
-            f"At this stage of the narrative, {_sentence_clip(summary, 210)} [S1]."
+            f"At this stage of the narrative, {_sentence_clip(summary_clean, 210).rstrip('. ')} [S1]."
         )
         where_ans = (
             f"This episode is recorded in Sarga {snum} of {kname} in Sage Valmiki's Ramayana ({shloka_count} shlokas) [S1]. "
-            f"Context of the scene: {_sentence_clip(summary, 230)} {s2_marker}."
+            f"Context of the scene: {_sentence_clip(summary_clean, 230).rstrip('. ')} {s2_marker}."
         )
-        who_ans = f"In {kname}, Sarga {snum} of the Valmiki Ramayana, the scene focuses on the figures involved in this episode: {_sentence_clip(summary, 250)} [S1]."
-        hi_ans = f"वाल्मीकि रामायण के {kname_hi} (सर्ग {snum}, {shloka_count} श्लोक) का सार यह है: {_sentence_clip(summary, 240)} [S1]।"
+        who_ans = (
+            f"In {kname}, Sarga {snum} of the Valmiki Ramayana, the scene focuses on the figures involved in this episode: "
+            f"{_sentence_clip(summary_clean, 250).rstrip('. ')} [S1]."
+        )
+        hi_ans = f"वाल्मीकि रामायण के {kname_hi} (सर्ग {snum}, {shloka_count} श्लोक) का सार यह है: {summary_short} [S1]।"
 
         questions = [
             {"q": f"What happens in Valmiki Ramayana {kname} Sarga {snum}?", "aspect": "what"},
@@ -657,6 +692,8 @@ def _build_ramayana_data(records_by_id: dict[str, dict], needed_cids: set[str] |
                     "en": {
                         "default": what_ans,
                         "what": what_ans,
+                        "summary": summary_ans,
+                        "points": points_ans,
                         "why": why_ans,
                         "how": how_ans,
                         "when": when_ans,
@@ -957,6 +994,15 @@ def _build_vishnu_data(records_by_id: dict[str, dict]):
     return clusters
 
 
+def _with_citation(body: str, marker: str) -> str:
+    if not marker or "[S" in body:
+        return body
+    cleaned = body.rstrip()
+    if cleaned.endswith("..."):
+        return f"{cleaned} {marker}"
+    return cleaned.rstrip(". ") + f" {marker}."
+
+
 def _attach_summary_and_points(cluster: dict) -> None:
     """Ensure every cluster exposes plain 'summary' and bulleted 'points' answers + questions."""
     answers_en = cluster.setdefault("answers", {}).setdefault("en", {})
@@ -967,26 +1013,34 @@ def _attach_summary_and_points(cluster: dict) -> None:
     marker = "[S1]" if cids else ""
 
     if not answers_en.get("summary"):
-        core = _sentence_clip(what_txt, 250)
-        if marker and "[S" not in core:
-            core = core.rstrip(".") + f" {marker}."
-        if how_txt and how_txt.lower() != what_txt.lower() and len(core) < 240:
-            app = _sentence_clip(how_txt, 170)
-            if marker and "[S" not in app:
-                app = app.rstrip(".") + f" {marker}."
+        core = _with_citation(_sentence_clip(what_txt, 320), marker)
+        app_candidate = _sentence_clip(how_txt, 260)
+        core_prefix = re.sub(r"\s*\[S\d+\]\.?$", "", core).strip().lower()[:60]
+        if (
+            how_txt
+            and how_txt.lower() != what_txt.lower()
+            and len(core) < 300
+            and app_candidate.lower() not in core.lower()
+            and core_prefix not in app_candidate.lower()
+        ):
+            app = _with_citation(app_candidate, marker)
             answers_en["summary"] = f"{core} {app}".strip()
         else:
             answers_en["summary"] = core
 
     if not answers_en.get("points"):
-        p1 = _sentence_clip(what_txt, 175)
-        p2 = _sentence_clip(why_txt, 175)
-        p3 = _sentence_clip(how_txt, 175)
+        p1 = _sentence_clip(what_txt, 300)
+        p2 = _sentence_clip(why_txt, 280)
+        p3 = _sentence_clip(how_txt, 280)
         bullets = []
+        seen_bodies: set[str] = set()
         for label, body in (("Core idea", p1), ("Why it matters", p2), ("Takeaway", p3)):
-            if marker and "[S" not in body:
-                body = body.rstrip(".") + f" {marker}."
-            bullets.append(f"- **{label}**: {body}")
+            cited = _with_citation(body, marker)
+            norm_b = re.sub(r"\s+", " ", cited.lower())
+            if norm_b in seen_bodies:
+                continue
+            seen_bodies.add(norm_b)
+            bullets.append(f"- **{label}**: {cited}")
         answers_en["points"] = "\n".join(bullets)
 
     if cluster.get("type") == "topic":

@@ -5,7 +5,7 @@ import httpx
 import pytest
 
 from gyansutra.cache import ServiceError, SingleFlight
-from gyansutra.rag import RagService
+from gyansutra.rag import RagService, extractive_answer
 from tests.conftest import VERSE
 
 
@@ -207,3 +207,31 @@ async def test_persistent_qa_cache_survives_restart(store, embeddings, provider,
     assert second["answer"] == first["answer"]
     assert len(calls) == 1
     assert store.nearest.await_count == 1
+
+
+def test_extractive_answer_skips_gloss_and_duplicate_translation():
+    gloss_verse = {
+        "id": "valmiki-ramayana_3_1_1",
+        "source_id": "valmiki-ramayana",
+        "book": "ramayana",
+        "kandaNumber": 3,
+        "sarga": 1,
+        "shlokaNumber": 1,
+        "translationEnglish": "आत्मवान् selfpossessed, दुर्धर्षः invincible रामः Rama, महारण्यम् great forest",
+        "explanationEnglish": (
+            "The invincible and selfpossessed Rama entered the great forest of Dandaka."
+        ),
+    }
+    gloss_out = extractive_answer("Explain Valmiki Ramayana 3.1.1", [gloss_verse])
+    assert "आत्मवान्" not in gloss_out
+    assert "According to **Valmiki Ramayana, Kanda 3, Sarga 1, Shloka 1** [S1]:" in gloss_out
+    assert "great forest of Dandaka" in gloss_out
+
+    dup_verse = {
+        **gloss_verse,
+        "translationEnglish": (
+            "The invincible and selfpossessed Rama entered the great forest of Dandaka."
+        ),
+    }
+    dup_out = extractive_answer("Explain Valmiki Ramayana 3.1.1", [dup_verse])
+    assert dup_out.count("great forest of Dandaka") == 1
