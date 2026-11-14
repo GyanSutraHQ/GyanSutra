@@ -9,6 +9,7 @@ from gyansutra.text import (
     direct_request,
     explicit_references,
     follow_up,
+    is_word_gloss,
     modernize,
     rerank,
     unsupported_references,
@@ -64,3 +65,32 @@ def test_clean_commentary_strips_gloss_and_repairs_ocr():
 
     assert clean_commentary("2.42-2.43 No Commentary.") == ""
     assert clean_commentary("2.47 कर्मणि in work? ते thy?") == ""
+
+
+def test_direct_request_excludes_explanations_and_summaries():
+    assert direct_request("Quote Bhagavad Gita 2.47") is True
+    assert direct_request("Show me the translation of Valmiki Ramayana 3.1.1") is True
+    assert direct_request("Explain the translation of Valmiki Ramayana 3.1.1") is False
+    assert direct_request("Summarize Valmiki Ramayana 3.1.1 translation") is False
+    assert direct_request("What does the translation of Gita 2.47 mean?") is False
+    assert direct_request("Explain the text of Gita 2.47") is False
+    assert direct_request("गीता 2.47 का अनुवाद समझाओ") is False
+    assert (
+        direct_request(
+            "For Bhagavad Gita 2.47, explain simply (Translation). "
+            "Keep literal meaning and interpretation distinct; do not invent details."
+        )
+        is False
+    )
+
+
+def test_is_word_gloss_detects_devanagari_glosses():
+    assert (
+        is_word_gloss("आत्मवान् selfpossessed, दुर्धर्षः invincible रामः Rama, महारण्यम् great forest")
+        is True
+    )
+    assert is_word_gloss("तपस्वी ascetic, वाल्मीकि: Valmiki, तप: austerity") is True
+    assert (
+        is_word_gloss("The invincible and selfpossessed Rama entered the great forest of Dandaka.")
+        is False
+    )

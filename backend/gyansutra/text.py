@@ -215,11 +215,33 @@ def retrieval_query(question, history) -> str:
     return question
 
 
+_EXPLANATORY_INTENT_RE = re.compile(
+    r"\b(explain|summari[sz]e|summary|meaning|means?|interpret\w*|significance|"
+    r"important|lessons?|message|takeaways?|key\s+(?:points|ideas)|bullet\s+points|"
+    r"in\s+plain|simple\s+language|concise|why|how)\b|"
+    r"समझा|व्याख्या|अर्थ|मतलब|तात्पर्य|सार|संक्षेप|महत्व|सीख|संदेश|"
+    r"सरल\s+भाषा|मुख्य\s+बात|क्यों|कैसे",
+    re.I,
+)
+
+
+def is_word_gloss(value) -> bool:
+    """Return True for Devanagari word-by-word gloss strings rather than fluent prose."""
+    text = str(value or "").strip()
+    if not text or not re.search(r"[\u0900-\u097F]", text):
+        return False
+    return ("," in text and ":" in text) or (
+        text.count(",") >= 2 and len(re.findall(r"[\u0900-\u097F]+", text)) >= 2
+    )
+
+
 def direct_request(question) -> bool:
     lowered = str(question or "").lower()
     if (
         "distinguish interpretation from translation" in lowered
+        or "keep literal meaning and interpretation distinct" in lowered
         or "partial source excerpt" in lowered
+        or _EXPLANATORY_INTENT_RE.search(lowered)
     ):
         return False
     return bool(

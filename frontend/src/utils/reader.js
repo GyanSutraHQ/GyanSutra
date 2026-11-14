@@ -47,6 +47,6 @@ export function isReaderQueryNavigation(previousPath, currentPath) {
 export function assistantPrompt({ reference, sectionTitle, text, instruction, language }) {
   // Keep the source excerpt inside the backend question limit; do not imply
   // that the assistant can see the page or that this excerpt is complete.
-  const prompt = `For ${reference}, ${instruction} (${sectionTitle}). Answer in ${language}. Distinguish interpretation from translation; do not invent details. Partial source excerpt:\n`;
+  const prompt = `For ${reference}, ${instruction} (${sectionTitle}). Answer in ${language}. Keep literal meaning and interpretation distinct; do not invent details. Partial source excerpt:\n`;
   return (prompt + String(text || '').slice(0, Math.max(0, 500 - prompt.length))).slice(0, 500);
 }

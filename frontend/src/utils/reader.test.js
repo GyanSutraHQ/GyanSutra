@@ -51,11 +51,13 @@ test('only query navigation within the same reader preserves its reading positio
 });
 
 test('assistant prompts preserve the passage reference and respect the live API limit', () => {
-  const options = { reference: 'Valmiki Ramayana 1.1.1', sectionTitle: 'Translation', instruction: 'explain simply', language: 'Hindi' };
+  const options = { reference: 'Valmiki Ramayana 1.1.1', sectionTitle: 'Explanation', instruction: 'explain simply', language: 'Hindi' };
   const prompt = assistantPrompt({ ...options, text: 'Source sentence. '.repeat(300) });
   assert.ok(prompt.length <= 500);
   assert.match(prompt, /Valmiki Ramayana 1\.1\.1/);
   assert.match(prompt, /Answer in Hindi/);
+  assert.match(prompt, /Keep literal meaning and interpretation distinct/);
+  assert.doesNotMatch(prompt, /\btranslation\b/i);
   assert.match(prompt, /Partial source excerpt/);
   assert.match(prompt, /Source sentence/);
 });
