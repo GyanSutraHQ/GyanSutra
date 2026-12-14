@@ -15,11 +15,15 @@ def verify():
         assert type(number) is int and number >= 1
         assert (chapter, number) not in coordinates, "Duplicate verse."
         coordinates.add((chapter, number))
-        for key in ("sanskrit", "english", "hindi"):
+        for key in ("sanskrit", "transliteration", "english", "hindi"):
             assert isinstance(verse.get(key), str) and verse[key].strip(), (
                 f"Missing {key}: {chapter}.{number}"
             )
-    assert len({c for c, _ in coordinates}) == 18
+    chapter_sizes = (47, 72, 43, 42, 29, 47, 30, 28, 34, 42, 55, 20, 35, 27, 20, 24, 28, 78)
+    assert coordinates == {
+        (chapter, verse) for chapter, count in enumerate(chapter_sizes, 1)
+        for verse in range(1, count + 1)
+    }, "Missing or misplaced verse in this edition."
     corpus = json.loads((ROOT / "data/vishnu-purana.json").read_text())
     assert corpus["partCount"] == len(corpus["parts"]) == 6
     sections = 0

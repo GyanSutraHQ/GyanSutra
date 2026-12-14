@@ -12,7 +12,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from gyansutra.config import ROOT
-from scripts.ingest import normalize_sanskrit, ramayana_records
+from gyansutra.corpus import normalize_sanskrit, ramayana_records
 
 GITA_REVISION = "c6fce39595445768876ddbb8d1268a9c935e1d2b"
 
@@ -38,6 +38,9 @@ def audit_gita(raw):
     local = read(ROOT / "data/gita.json")
     upstream = read(raw / "gita-verse.json")
     coordinates = {row["id"]: (row["chapter_number"], row["verse_number"]) for row in upstream}
+    sanskrit_by_coord = {
+        coordinates[row["id"]]: row["text"] for row in upstream
+    }
     translations, commentaries = defaultdict(set), defaultdict(set)
     word_translations, word_commentaries = defaultdict(set), defaultdict(set)
     for name, index in [("translation", translations), ("commentary", commentaries)]:
@@ -55,11 +58,18 @@ def audit_gita(raw):
     for row in local:
         coord = row["chapter_number"], row["verse_number"]
         checks["records"] += 1
-        if coord not in coordinates.values():
+        if coord not in sanskrit_by_coord:
             issues.append({"coordinate": coord, "field": "coordinate"})
+        else:
+            # Compare Devanagari letters and marks only. Spelling variants still differ.
+            local_letters = re.sub(r"[^ऀ-ॣ॰-ॿ]", "", row["sanskrit"])
+            source_letters = re.sub(r"[^ऀ-ॣ॰-ॿ]", "", sanskrit_by_coord[coord])
+            checks["sanskritDevanagariMatched"] += local_letters == source_letters
+            if local_letters != source_letters:
+                issues.append({"coordinate": coord, "field": "sanskrit"})
         for field, author, language in [
             ("english", "Swami Sivananda", "english"),
-            ("hindi", "Swami Tejomayananda", "hindi"),
+            ("hindi", row.get("hindi_author", "Swami Tejomayananda"), "hindi"),
         ]:
             matched = (author, language, prose(row[field])) in translations[coord]
             checks[f"{field}Matched"] += matched

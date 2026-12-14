@@ -86,3 +86,11 @@ test('an existing generated meaning stays labeled as AI-assisted in its own lang
   assert.match(html, /lang="bn"/);
   assert.doesNotMatch(html, /Translated by Source translator/);
 });
+
+test('illustrated teaching is scoped to the cited full Gita passage', () => {
+  const lamp = { ...verse, id: 'bhagavad-gita_6_19', chapterNumber: 6, verseNumber: 19 };
+  assert.match(render(lamp), /Illustrated study note · Gita 6\.19/);
+  assert.match(render(lamp), /lamp\.webp/);
+  assert.doesNotMatch(render(lamp, 'en', null, 'compact'), /Illustrated study note/);
+  assert.doesNotMatch(render({ ...lamp, id: 'ramayana_6_19', book: 'ramayana' }), /Illustrated study note/);
+});

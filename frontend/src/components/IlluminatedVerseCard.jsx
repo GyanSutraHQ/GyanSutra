@@ -39,6 +39,7 @@ import useLocalizedVerse, { GENERATED_LANGUAGES } from '../hooks/useLocalizedVer
 import { originalMeaning } from '../utils/originalMeanings';
 import { scriptureLines } from '../utils/readableText';
 import originalMeanings from '../data/originalMeanings.json';
+import { GitaStudyFigure } from './GitaStudy';
 import ReaderPreferences from './ReaderPreferences';
 import useReaderPreferences from '../hooks/useReaderPreferences';
 import { READER_TOOLS_COPY, UNREVIEWED_SOURCE_COPY } from '../utils/readerCopy';
@@ -493,6 +494,10 @@ export default function IlluminatedVerseCard({
             </details>
           )}
         </section>
+
+        {isFull && (verse.source_id === 'bhagavad-gita' || verse.book === 'bhagavad-gita' || id?.startsWith('bhagavad-gita_')) && (
+          <GitaStudyFigure chapter={chapterNumber} verse={verseNumber} />
+        )}
 
         {/* Understand: supporting lexical and explanatory material. */}
         {isFull && vocabulary.length > 0 && (

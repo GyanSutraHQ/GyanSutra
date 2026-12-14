@@ -489,7 +489,7 @@ export default function App() {
         <div className="gs-reading-content" id={location.pathname === '/' ? undefined : 'main-content'}>
           <ErrorBoundary>
             <Suspense fallback={<PageLoader />}>
-              <Routes location={location} key={`${location.pathname}${location.search}`}>
+              <Routes location={location} key={location.pathname.startsWith('/chapters/') ? location.pathname : `${location.pathname}${location.search}`}>
                 <Route
                   path="/"
                   element={<PageTransition><Home /></PageTransition>}

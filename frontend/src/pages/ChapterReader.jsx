@@ -12,6 +12,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { getChapter, getChapterVerses } from '../services/api';
+import { GitaChapterMap } from '../components/GitaStudy';
 import IlluminatedVerseCard from '../components/IlluminatedVerseCard';
 import LoadingSpinner from '../components/LoadingSpinner';
 import RecommendationsRail from '../components/RecommendationsRail';
@@ -151,6 +152,11 @@ export default function ChapterReader() {
             ))}
           </select>
         </div>
+      )}
+
+      {!loading && currentVerse && language === 'en' && (
+        <GitaChapterMap chapter={chapter.number} verse={currentVerse.verseNumber}
+          onSelect={(number) => goTo(verses.findIndex(item => Number(item.verseNumber) === number))} />
       )}
 
       {/* ── Progress bar ──────────────────────────────────────────── */}

@@ -50,7 +50,7 @@ def gita_records():
             "translationEnglish": verse.get("english", ""),
             "translationSources": {
                 "english": {"author": "Swami Sivananda", "type": "translation"},
-                "hindi": {"author": "Swami Tejomayananda", "type": "translation"},
+                "hindi": {"author": verse.get("hindi_author", "Swami Tejomayananda"), "type": "translation"},
             },
             "additionalTranslations": verse.get("additional_translations", []),
             "detailedExplanations": verse.get("detailed_explanations", []),

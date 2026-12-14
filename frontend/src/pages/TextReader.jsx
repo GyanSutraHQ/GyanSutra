@@ -9,6 +9,7 @@ import { getAllChapters } from '../services/api';
 import LoadingSpinner from '../components/LoadingSpinner';
 import AnimatedButton from '../components/AnimatedButton';
 import useLanguage from '../i18n/useLanguage';
+import { GitaStudyGallery } from '../components/GitaStudy';
 import SEOHead from '../components/SEO/SEOHead';
 
 import './TextReader.css';
@@ -184,6 +185,8 @@ export default function TextReader() {
             <p className="text-reader__description">{meta.description}</p>
           )}
         </header>
+
+        <GitaStudyGallery />
 
         {/* Chapter jump */}
         <div className="text-reader__nav-bar">
