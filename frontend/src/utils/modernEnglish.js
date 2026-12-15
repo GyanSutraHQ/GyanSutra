@@ -1,4 +1,11 @@
 const REPLACEMENTS = [
+  [/\bverily\b/gi, 'truly'], [/\bwhosoever\b/gi, 'whoever'],
+  [/\bwhatsoever\b/gi, 'whatever'], [/\bwhomsoever\b/gi, 'whomever'],
+  [/\bknowest\b/gi, 'know'], [/\bseest\b/gi, 'see'],
+  [/\bseeketh\b/gi, 'seeks'], [/\battaineth\b/gi, 'attains'],
+  [/\babideth\b/gi, 'remains'], [/\bdesireth\b/gi, 'desires'],
+  [/\bcanst\b/gi, 'can'], [/\bcouldst\b/gi, 'could'],
+  [/\bwouldst\b/gi, 'would'], [/\bshouldst\b/gi, 'should'],
   [/\bart thou\b/gi, 'are you'], [/\bhast thou\b/gi, 'have you'], [/\bdost thou\b/gi, 'do you'],
   [/\bwilt thou\b/gi, 'will you'], [/\bshalt thou\b/gi, 'shall you'], [/\bthou art\b/gi, 'you are'],
   [/\bthou hast\b/gi, 'you have'], [/\bthou dost\b/gi, 'you do'], [/\bthou wilt\b/gi, 'you will'],

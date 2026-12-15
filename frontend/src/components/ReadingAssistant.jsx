@@ -17,13 +17,11 @@ const INSTRUCTIONS = {
   points: 'list the key ideas as brief bullet points',
 };
 
-export default function ReadingAssistant({ language = 'en', sectionTitle, reference, text = '', verseId }) {
+export default function ReadingAssistant({ language = 'en', sectionTitle, reference, text = '', verseId, buttons = false }) {
   const labels = COPY[language] || COPY.en;
 
-  const transform = (event) => {
-    const action = event.target.value;
+  const transform = (action) => {
     if (!action) return;
-    event.target.value = '';
     window.dispatchEvent(new CustomEvent('open-sarathi', {
       detail: {
         prompt: assistantPrompt({ reference, sectionTitle, text, instruction: INSTRUCTIONS[action], language: LANGUAGES.find((item) => item.code === language)?.name || language }),
@@ -33,11 +31,15 @@ export default function ReadingAssistant({ language = 'en', sectionTitle, refere
     }));
   };
 
+  if (buttons) return <div className="gita-button-row" role="group" aria-label={labels.label}>
+    {Object.keys(INSTRUCTIONS).map(action => <button key={action} type="button" onClick={() => transform(action)}>{labels[action]} · AI</button>)}
+  </div>;
+
   return (
     <label className="reading-assistant" title={labels.label}>
       <span className="reading-assistant__sparkle" aria-hidden="true">✦</span>
       <span className="sr-only">{labels.label}</span>
-      <select defaultValue="" onChange={transform} aria-label={labels.label}>
+      <select defaultValue="" onChange={(event) => { transform(event.target.value); event.target.value = ''; }} aria-label={labels.label}>
         <option value="" disabled>{labels.label}</option>
         <option value="simplify">{labels.simplify}</option>
         <option value="summary">{labels.summary}</option>

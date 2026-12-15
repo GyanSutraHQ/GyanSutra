@@ -5,6 +5,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { getVerse } from '../services/api';
+import GitaVerseReader from '../components/GitaVerseReader';
 import IlluminatedVerseCard from '../components/IlluminatedVerseCard';
 import RecommendationsRail from '../components/RecommendationsRail';
 import LoadingSpinner from '../components/LoadingSpinner';
@@ -64,7 +65,7 @@ export default function VerseDetail() {
         <LoadingSpinner size="medium" text={`${t('shloka')}…`} />
       ) : verse ? (
         <>
-          <IlluminatedVerseCard verse={verse} variant="full" />
+          {isRamayana ? <IlluminatedVerseCard verse={verse} variant="full" /> : <GitaVerseReader key={verse.id} verse={verse} />}
           <RecommendationsRail contentId={verse.id} type="verse" />
         </>
       ) : (

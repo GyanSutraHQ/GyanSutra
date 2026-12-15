@@ -10,10 +10,10 @@
  */
 
 import { useState, useEffect, useCallback } from 'react';
-import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { getChapter, getChapterVerses } from '../services/api';
 import { GitaChapterMap } from '../components/GitaStudy';
-import IlluminatedVerseCard from '../components/IlluminatedVerseCard';
+import GitaVerseReader from '../components/GitaVerseReader';
 import LoadingSpinner from '../components/LoadingSpinner';
 import RecommendationsRail from '../components/RecommendationsRail';
 import useLanguage from '../i18n/useLanguage';
@@ -37,7 +37,6 @@ const READER_COPY = {
 export default function ChapterReader() {
   const { language, t } = useLanguage();
   const labels = READER_COPY[language] || READER_COPY.en;
-  const navigate = useNavigate();
   const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedVerse = searchParams.get('verse');
@@ -113,7 +112,7 @@ export default function ChapterReader() {
   );
 
   return (
-    <main className="chapter-reader">
+    <main className="chapter-reader chapter-reader--gita">
 
       {/* ── Chapter header ────────────────────────────────────────── */}
       {chapter && !loading && (
@@ -148,18 +147,12 @@ export default function ChapterReader() {
 
       {/* ── One compact chapter control replaces eighteen visual buttons. ── */}
       {!loading && (
-        <div className="chapter-picker">
-          <label htmlFor="chapter-picker-select">{labels.jumpChapter}</label>
-          <select
-            id="chapter-picker-select"
-            value={chapter?.number || Number(String(id || '').replace('chapter_', '')) || 1}
-            onChange={(event) => navigate(`/chapters/chapter_${event.target.value}`)}
-          >
-            {CHAPTERS.map((num) => (
-              <option key={num} value={num}>{t('chapter')} {num}</option>
-            ))}
-          </select>
-        </div>
+        <nav className="gita-chapter-picker" aria-label={labels.jumpChapter}>
+          <span>{labels.jumpChapter}</span>
+          <div>{CHAPTERS.map(num => <Link key={num}
+            to={`/chapters/chapter_${num}`}
+            aria-current={Number(chapter?.number) === num ? 'page' : undefined}>{num}</Link>)}</div>
+        </nav>
       )}
 
       {!loading && currentVerse && language === 'en' && (
@@ -191,7 +184,7 @@ export default function ChapterReader() {
           <LoadingSpinner size="medium" text={labels.loading} />
         ) : currentVerse ? (
           <div key={currentVerse.id}>
-            <IlluminatedVerseCard verse={currentVerse} variant="full" />
+            <GitaVerseReader verse={currentVerse} />
           </div>
         ) : (
           <p>{labels.none}</p>
@@ -212,27 +205,18 @@ export default function ChapterReader() {
           </button>
 
           {/* Verse jump dropdown */}
-          <div className="chapter-reader__jump-wrap">
-            <label htmlFor="verse-jump-select" className="sr-only">
-              {labels.jumpVerse}
-            </label>
-            <select
-              id="verse-jump-select"
-              className="chapter-reader__verse-select"
-              value={currentIndex}
-              onChange={(e) => goTo(Number(e.target.value))}
-              aria-label={labels.jumpVerse}
-            >
-              {verses.map((v, idx) => (
-                <option key={v.id} value={idx}>
-                  {t('verse')} {v.verseNumber}
-                </option>
-              ))}
-            </select>
-            <span className="chapter-reader__verse-total">
-              / {verses.length}
-            </span>
-          </div>
+          <form className="gita-verse-jump" key={currentIndex}
+            onSubmit={(event) => {
+              event.preventDefault();
+              const number = Number(new FormData(event.currentTarget).get('verse'));
+              goTo(verses.findIndex(item => Number(item.verseNumber) === number));
+            }}>
+            <label htmlFor="verse-jump-input">{t('verse')}</label>
+            <input id="verse-jump-input" name="verse" type="number" required min="1"
+              max={verses.length} defaultValue={currentVerse.verseNumber} />
+            <span>/ {verses.length}</span>
+            <button type="submit" aria-label={labels.jumpVerse}>↗</button>
+          </form>
 
           <button type="button"
             className={`active-press chapter-reader__nav-btn chapter-reader__nav-btn--next${isLastVerse ? ' chapter-reader__nav-btn--finish' : ''}`}

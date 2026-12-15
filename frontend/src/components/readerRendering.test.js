@@ -6,13 +6,14 @@ import { MemoryRouter } from 'react-router-dom';
 import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
 
-let server, Card, LanguageContext;
+let server, Card, LanguageContext, GitaReader;
 const oldWindow = globalThis.window;
 
 before(async () => {
   // Import the browser-only audio service without starting speech or a request.
   globalThis.window = { fetch: globalThis.fetch, Audio: class {}, addEventListener() {}, removeEventListener() {} };
   server = await createServer({ configFile: false, plugins: [react()], server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
+  GitaReader = (await server.ssrLoadModule('/src/components/GitaVerseReader.jsx')).default;
   Card = (await server.ssrLoadModule('/src/components/IlluminatedVerseCard.jsx')).default;
   LanguageContext = (await server.ssrLoadModule('/src/i18n/languageState.js')).default;
 });
@@ -93,4 +94,17 @@ test('illustrated teaching is scoped to the cited full Gita passage', () => {
   assert.match(render(lamp), /lamp\.webp/);
   assert.doesNotMatch(render(lamp, 'en', null, 'compact'), /Illustrated study note/);
   assert.doesNotMatch(render({ ...lamp, id: 'ramayana_6_19', book: 'ramayana' }), /Illustrated study note/);
+});
+
+test('Gita learning reader exposes sections and contextual dictionary links without disclosure menus', () => {
+  globalThis.window.localStorage = { getItem: () => null };
+  const html = renderToStaticMarkup(React.createElement(MemoryRouter, null,
+    React.createElement(LanguageContext.Provider, { value: { language: 'en', t: key => key } },
+      React.createElement(GitaReader, { verse: { ...verse, translationEnglish: 'Thou art steadfast in yoga.' } }))));
+  assert.match(html, /You are/);
+  assert.match(html, /Look up steadfast/);
+  assert.match(html, /Look up yoga/);
+  assert.match(html, /Dictionary/);
+  assert.match(html, /Older pronouns and verb forms have been updated/);
+  assert.doesNotMatch(html, /<select|<details/);
 });

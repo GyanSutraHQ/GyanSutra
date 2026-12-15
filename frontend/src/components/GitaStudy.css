@@ -61,3 +61,16 @@
 .gita-passage-diagram__point { fill: currentColor; stroke: #29213e; stroke-width: 2; }
 .gita-passage-diagram figcaption { display: grid; gap: .3rem; padding: 1rem 1.25rem; }
 .gita-passage-diagram figcaption small, .gita-passage-diagram figcaption span { color: var(--text-secondary); }
+.gita-chapter-teaching { margin: 2rem 0; border-block: 1px solid var(--border); padding: 1.5rem 0; }
+.gita-teaching-path { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin: 1rem 0; }
+.gita-teaching-path button { display: grid; gap: .4rem; text-align: left; border-top: 3px solid var(--accent); }
+.gita-related-image { display: grid; grid-template-columns: minmax(100px, 1fr) 2fr; gap: 1rem; align-items: center; color: inherit; text-decoration: none; }
+.gita-related-image img { width: 100%; height: auto; border-radius: .6rem; }
+.gita-related-image span { display: grid; gap: .5rem; }
+.gita-related-image strong { font-size: 1.2em; }
+@media (max-width: 580px) {
+  .gita-teaching-path { grid-template-columns: 1fr; }
+  .gita-teaching-path button { grid-template-columns: 3rem 1fr; }
+}
+.gita-teaching-excerpt { padding: 1rem; border-left: 3px solid var(--accent); line-height: 1.75; }
+.gita-teaching-excerpt p { margin: 0 0 .5rem; }

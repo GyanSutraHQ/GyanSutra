@@ -353,3 +353,21 @@
 @media (prefers-reduced-motion: reduce) {
   .chapter-reader__progress-bar { transition: none; }
 }
+.gita-chapter-picker { display: grid; gap: .75rem; margin: 1.5rem 0; }
+.gita-chapter-picker > div { display: flex; gap: .4rem; overflow-x: auto; padding: .25rem .15rem .7rem; }
+.gita-chapter-picker a { display: grid; place-items: center; flex: 0 0 44px; min-height: 44px; border: 1px solid var(--border); border-radius: .5rem; text-decoration: none; color: inherit; }
+.gita-chapter-picker a[aria-current] { background: var(--accent); color: var(--on-accent, #fff); }
+.gita-verse-jump { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4rem; }
+.gita-verse-jump input { width: 3.5rem; min-height: 44px; border: 1px solid var(--border); border-radius: .4rem; background: transparent; color: inherit; font: inherit; padding: .3rem; }
+.gita-verse-jump button { min-width: 44px; min-height: 44px; border: 1px solid var(--border); border-radius: .4rem; color: inherit; background: transparent; cursor: pointer; }
+@media (max-width: 450px) {
+  .chapter-reader__nav { flex-wrap: wrap; }
+  .gita-verse-jump { order: 3; flex-basis: 100%; }
+}
+@media (max-width: 450px) {
+  .chapter-reader--gita .chapter-reader__nav { flex-wrap: nowrap; padding: .5rem; }
+  .chapter-reader--gita .gita-verse-jump { order: initial; flex-basis: auto; flex-wrap: nowrap; }
+  .chapter-reader--gita .gita-verse-jump label,
+  .chapter-reader--gita .gita-verse-jump > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .chapter-reader--gita .chapter-reader__nav-btn { padding-inline: .5rem; }
+}

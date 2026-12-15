@@ -1,0 +1,44 @@
+.gita-reader { border: 1px solid var(--border); border-radius: 1rem; background: var(--bg-card, var(--bg)); overflow: hidden; font-size: calc(1rem * var(--reader-scale, 1)); }
+.gita-reader__heading { padding: 1rem clamp(1rem, 4vw, 2.5rem); }
+.gita-reader__heading > p { color: var(--accent); font-weight: 600; }
+.gita-reader__sections { display: flex; flex-wrap: wrap; gap: .4rem; padding: .75rem clamp(1rem, 4vw, 2.5rem); border-block: 1px solid var(--border); }
+.gita-reader button { min-height: 44px; font: inherit; cursor: pointer; color: inherit; background: transparent; border: 1px solid var(--border); border-radius: .5rem; padding: .55rem .8rem; }
+.gita-reader button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent, #fff); border-color: var(--accent); }
+.gita-reader button:focus-visible, .gita-reader input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.gita-reader__body { padding: clamp(1rem, 4vw, 2.5rem); }
+.gita-reader__sanskrit { text-align: center; font-family: var(--font-devanagari); font-size: 1.4em; line-height: 1.9; padding: 1rem 0; }
+.gita-reader__sanskrit p { margin: .2rem 0; overflow-wrap: anywhere; }
+.gita-reader__pronunciation p { white-space: pre-line; line-height: 1.8; }
+.gita-reader__meaning { margin-block: 1.5rem; }
+.gita-reader h2 { font-size: 1.35em; line-height: 1.3; margin: .4rem 0 1rem; }
+.gita-reader h3 { font-size: 1.1em; }
+.gita-reader__note { font-size: .83em; line-height: 1.6; color: var(--text-muted); margin: .75rem 0 1rem; }
+.gita-button-row { display: flex; flex-wrap: wrap; gap: .5rem; margin: .8rem 0 1.25rem; }
+.gita-reader__terms { margin-top: 1.5rem; border-left: 3px solid var(--accent); padding-left: 1rem; }
+.gita-reader__terms dl { display: grid; gap: 1rem; }
+.gita-reader__terms dt button { border: 0; padding: 0; color: var(--accent); font-weight: 600; text-align: left; }
+.gita-reader__terms dd { margin: 0; line-height: 1.6; max-width: 65ch; }
+.gita-search-label { display: grid; gap: .5rem; font-weight: 600; }
+.gita-search-label input { width: 100%; box-sizing: border-box; min-height: 48px; font: inherit; padding: .7rem; color: inherit; border: 1px solid var(--border); background: transparent; border-radius: .5rem; }
+.gita-dictionary__entries { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.gita-dictionary__entries > div { border: 1px solid var(--border); border-radius: .65rem; padding: 1rem; overflow-wrap: anywhere; }
+.gita-dictionary__entries dt { font-weight: 700; }
+.gita-dictionary__entries dt span { display: block; margin-top: .4rem; }
+.gita-dictionary__entries dd { margin: .5rem 0 0; line-height: 1.6; }
+.gita-dictionary__entries p { margin: 0 0 .5rem; }
+.gita-dictionary__references { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; font-size: .85em; }
+.gita-commentary-layout { display: grid; grid-template-columns: minmax(130px, 1fr) 3fr; gap: 1.5rem; align-items: start; }
+.gita-commentary-authors { display: grid; gap: .4rem; }
+.gita-commentary-authors button { text-align: left; }
+.gita-commentary-authors small { display: block; }
+.gita-reader__alternate { margin-top: 1.5rem; border-top: 1px solid var(--border); }
+@media (max-width: 600px) {
+  .gita-dictionary__entries, .gita-commentary-layout { grid-template-columns: 1fr; }
+  .gita-commentary-authors { display: flex; overflow-x: auto; padding-bottom: .5rem; }
+  .gita-commentary-authors button { flex: 0 0 155px; }
+  .gita-reader__sections button { flex: 1 1 auto; }
+}
+.gita-reading-text { line-height: 1.9; max-width: 65ch; }
+.gita-reading-text p { margin: 1rem 0; }
+.gita-reader button.gita-inline-word { display: inline; min-height: 0; padding: .1em 0; border: 0; border-radius: 0; border-bottom: 1px dotted currentColor; color: var(--accent); line-height: inherit; }
+.gita-reader button[aria-pressed="true"] { background: var(--text-primary); color: var(--bg-surface); border-color: var(--text-primary); }

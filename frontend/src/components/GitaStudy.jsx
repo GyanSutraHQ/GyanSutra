@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import './GitaStudy.css';
 import GitaPassageDiagram from './GitaPassageDiagram';
+import chapterPassages from '../data/gita/chapterPassages.json';
+import { modernizeEnglish } from '../utils/modernEnglish';
 
 const studies = [
   {
@@ -23,7 +26,12 @@ const studies = [
     observation: 'In a sheltered place, the flame burns steadily.',
     teaching: 'The steady flame gives a visible shape to the attention of a yogi whose mind is disciplined in meditation on the Self.',
     question: 'Which quality of the flame is being compared with the meditating mind?',
-  },
+  },{"chapter": 2, "verse": 22, "art": "clothes", "title": "Changing worn clothes", "alt": "Two folded garments, one worn and one fresh.", "observation": "A person puts aside worn clothes and takes up fresh clothes.", "teaching": "Krishna compares this with the enduring self leaving one body and taking another.", "question": "What remains through the change in this comparison?"},
+{"chapter": 2, "verse": 70, "art": "ocean", "title": "Rivers entering the ocean", "alt": "Rivers flowing into a broad, calm ocean.", "observation": "Water continues to enter a vast ocean.", "teaching": "Krishna compares the ocean with a person who receives desires while remaining steady. The comparison describes peace amid experience.", "question": "What does the ocean help you picture about steadiness?"},
+{"chapter": 4, "verse": 37, "art": "fire", "title": "The fire of understanding", "alt": "Logs burning down to glowing embers and ash.", "observation": "Fire transforms wood into ash.", "teaching": "Krishna uses fire to describe the power of knowledge to release a person from the binding effects of action.", "question": "What change does the fire represent?"},
+{"chapter": 7, "verse": 7, "art": "gems", "title": "Gems held by a thread", "alt": "Gems connected by a visible thread.", "observation": "Each bead is distinct, and a thread holds the strand together.", "teaching": "Krishna compares himself with the thread on which everything is strung.", "question": "What role does the thread play even when you notice the gems first?"},
+{"chapter": 9, "verse": 26, "art": "offering", "title": "A simple gift, offered with love", "alt": "A leaf, a flower, a fruit, and a small cup of water on a plate.", "observation": "The gifts are simple and available in everyday life.", "teaching": "Krishna says he accepts a leaf, flower, fruit, or water offered with devotion. The verse emphasizes the care and dedication of the offering.", "question": "Which words describe how the gift is offered?"},
+{"chapter": 15, "verse": 1, "art": "tree", "title": "The tree with roots above", "alt": "A symbolic peepul tree with roots above and branches below.", "observation": "This tree reverses the familiar direction of roots and branches.", "teaching": "The verse describes an enduring tree with roots above, branches below, and sacred hymns as leaves. Read 15.2–4 to follow how the image develops.", "question": "Why might the direction of the roots make you pause and ask about the source of life?"},
 ];
 
 const imagePath = (study) => `${import.meta.env.BASE_URL}images/gita/${study.art}.webp`;
@@ -55,7 +63,7 @@ export function GitaStudyFigure({ chapter, verse }) {
     </figure>;
   }
   const study = studies.find(item => item.chapter === Number(chapter) && item.verse === Number(verse));
-  if (!study) return <GitaPassageDiagram chapter={chapter} verse={verse} />;
+  if (!study) return <ChapterTeaching chapter={chapter} verse={verse} />;
   return <figure className="gita-study-figure" lang="en">
     <img src={imagePath(study)} width="480" height="490" loading="lazy" alt={study.alt} />
     <figcaption>
@@ -65,7 +73,7 @@ export function GitaStudyFigure({ chapter, verse }) {
         <dt>In the image</dt><dd>{study.observation}</dd>
         <dt>In the teaching</dt><dd>{study.teaching}</dd>
       </dl>
-      <details><summary>Pause and reflect</summary><p>{study.question}</p></details>
+      <h4>Pause and reflect</h4><p>{study.question}</p>
     </figcaption>
   </figure>;
 }
@@ -109,4 +117,50 @@ export function GitaChapterMap({ chapter, verse, onSelect }) {
       </Link>
     </li>)}</ol>
   </nav>;
+}
+
+const chapterQuestions = [
+  'How does Arjuna’s view of the battlefield change when he recognizes the people before him?',
+  'How does Krishna connect understanding with the way a person acts and responds?',
+  'What does it mean to carry out a responsibility without clinging to its reward?',
+  'How does learning from a teacher help someone act with understanding?',
+  'How can a person continue acting while letting go of attachment?',
+  'What helps a wandering mind return to its practice?',
+  'What relationship does Krishna describe between himself and the world?',
+  'How are remembrance and everyday action connected?',
+  'What does sincere devotion look like in ordinary acts?',
+  'How do the examples in this chapter help Arjuna recognize Krishna in the world?',
+  'How does Arjuna respond to a vision that brings both wonder and fear?',
+  'Which qualities of a devotee appear in relationships with other people?',
+  'What distinction does the chapter draw between the body and the one who knows it?',
+  'How might clarity, restlessness, and inertia affect a person’s choices?',
+  'What do the tree and its roots invite you to ask about the source of life?',
+  'Which habits support a thoughtful life, and which habits damage it?',
+  'How can the intention behind giving or discipline change its character?',
+  'How does Arjuna move from uncertainty toward a considered response?',
+];
+
+function ChapterTeaching({ chapter, verse }) {
+  const [active, setActive] = useState(0);
+  const stops = chapterStops[Number(chapter) - 1];
+  if (!stops) return null;
+  const related = studies.find(item => item.chapter === Number(chapter));
+  const [number, label] = stops[active];
+  return <section className="gita-chapter-teaching" lang="en">
+    <GitaPassageDiagram chapter={chapter} verse={verse} />
+    <h3>Explore the chapter’s teaching</h3>
+    <p>{chapterQuestions[Number(chapter) - 1]}</p>
+    <div className="gita-teaching-path" aria-label="Choose a teaching to explore">
+      {stops.map(([verse, title], index) => <button type="button" key={verse}
+        aria-pressed={active === index} onClick={() => setActive(index)}>
+        <small>{chapter}.{verse}</small><strong>{title}</strong>
+      </button>)}
+    </div>
+    <div className="gita-teaching-excerpt" aria-live="polite"><p>{modernizeEnglish(chapterPassages[`${chapter}.${number}`])}</p><small>Reading aid based on Swami Sivananda’s translation · Gita {chapter}.{number}</small></div>
+    <p><Link to={`/chapters/chapter_${chapter}?verse=${number}`}>Read “{label}” in {chapter}.{number} →</Link></p>
+    {related && <Link className="gita-related-image" to={`/chapters/chapter_${chapter}?verse=${related.verse}`}>
+      <img src={imagePath(related)} alt={related.alt} width="480" height="320" loading="lazy" />
+      <span>Illustrated passage in this chapter<strong>{related.title}</strong><small>Gita {chapter}.{related.verse} →</small></span>
+    </Link>}
+  </section>;
 }
