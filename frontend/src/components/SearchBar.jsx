@@ -5,14 +5,17 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { searchUrl } from '../utils/gitaLifeSearch';
 import useLanguage from '../i18n/useLanguage';
 import './SearchBar.css';
 
-export default function SearchBar({ autoFocus = false, placeholder = 'Search verses…' }) {
+export default function SearchBar({ autoFocus = false, placeholder = 'Search verses…', initialQuery = '', filter = 'all' }) {
   const { t } = useLanguage();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
   const inputRef = useRef(null);
   const navigate = useNavigate();
+
+  useEffect(() => { setQuery(initialQuery); }, [initialQuery]);
 
   // Keyboard shortcut to focus
   useEffect(() => {
@@ -32,9 +35,9 @@ export default function SearchBar({ autoFocus = false, placeholder = 'Search ver
   const handleSubmit = useCallback((e) => {
     e.preventDefault();
     if (query.trim().length >= 3) {
-      navigate(`/search?q=${encodeURIComponent(query.trim())}`);
+      navigate(searchUrl(query, filter));
     }
-  }, [query, navigate]);
+  }, [query, navigate, filter]);
 
   return (
     <form

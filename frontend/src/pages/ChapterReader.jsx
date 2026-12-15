@@ -93,6 +93,14 @@ export default function ChapterReader() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [currentIndex, verses, goTo, loading]);
 
+  if (!loading && requestedVerse && requestedVerse !== 'last' && verses.length
+    && !verses.some((verse) => Number(verse.verseNumber) === Number(requestedVerse))) {
+    return <main className="chapter-reader chapter-reader--error" lang="en">
+      <p role="status">Verse {requestedVerse} was not found in this chapter.</p>
+      <Link to={`/chapters/${id}?verse=${verses[0].verseNumber}`} className="chapter-reader__back">Read verse {verses[0].verseNumber}</Link>
+    </main>;
+  }
+
   const isLastVerse   = currentIndex === verses.length - 1;
   const currentVerse  = verses[currentIndex];
 

@@ -452,3 +452,16 @@
   background: color-mix(in srgb, var(--accent) 8%, transparent);
   border-color: var(--accent);
 }
+
+.text-reader__life-callout {
+  display: grid;
+  justify-items: start;
+  gap: .35rem;
+  margin-block: 1.25rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: .7rem;
+}
+.text-reader__life-callout h2 { font-size: 1.28rem; }
+.text-reader__life-callout p { color: var(--text-secondary); }
+.text-reader__life-callout a { display: inline-flex; align-items: center; min-height: 44px; }

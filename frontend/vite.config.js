@@ -14,6 +14,9 @@ function versionManifestPlugin() {
   return {
     name: 'gyansutra-version-manifest',
     apply: 'build',
+    transformIndexHtml() {
+      return [{ tag: 'meta', attrs: { name: 'gyansutra-release', content: buildVersion }, injectTo: 'head' }];
+    },
     generateBundle() {
       this.emitFile({
         type: 'asset',
@@ -44,23 +47,18 @@ export default defineConfig(({ mode }) => {
         skipWaiting: true,
         cleanupOutdatedCaches: true,
         navigateFallback: null,
-        // Never precache index.html so online visitors always receive the newest
-        // deployment HTML; NetworkFirst below keeps offline navigation working.
+        // HTML and scripture data must come from the current deployment.
+        // Do not serve old content on slow or failed connections.
         globPatterns: ['icons/*.{png,svg,ico}', 'assets/*.{css,woff,woff2}', 'assets/{index,vendor,polyfills,rolldown-runtime}-*.js'],
         runtimeCaching: [
           {
-            urlPattern: /\/version\.json$/i,
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.endsWith('/version.json'),
             handler: 'NetworkOnly',
+            options: { fetchOptions: { cache: 'no-store' } },
           },
           {
             urlPattern: ({ request }) => request.mode === 'navigate',
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'html-pages',
-              networkTimeoutSeconds: 3,
-              expiration: { maxEntries: 50, maxAgeSeconds: 60 * 60 * 24 * 7 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
+            handler: 'NetworkOnly',
           },
           {
             urlPattern: /\/assets\/.*\.js$/i,
@@ -81,16 +79,11 @@ export default defineConfig(({ mode }) => {
               cacheableResponse: { statuses: [0, 200] },
             },
           },
-          // API - network-first, fall back to cache
+          // Refuse stale cached scripture, even while the API is unavailable.
           {
             urlPattern: /^https?:\/\/.*\/api\/.*/i,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'api-scripture',
-              expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 30 },
-              networkTimeoutSeconds: 30,
-              cacheableResponse: { statuses: [0, 200] },
-            },
+            handler: 'NetworkOnly',
+            options: { fetchOptions: { cache: 'no-store' } },
           },
         ],
       },

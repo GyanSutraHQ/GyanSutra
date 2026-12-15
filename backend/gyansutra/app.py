@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 
 import httpx
 from fastapi import BackgroundTasks, FastAPI, Request
+from google.api_core.exceptions import FailedPrecondition
 from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse, Response
 
@@ -26,9 +27,7 @@ from .rag import CITATION_FIELDS, LANGUAGES, RagService
 from .text import SOURCES
 from .translation import TARGETS, TranslationService
 
-READ_CACHE = {"Cache-Control": "public, max-age=300, stale-while-revalidate=3600"}
-PURANA_CACHE = {"Cache-Control": "public, max-age=3600, stale-while-revalidate=86400"}
-SECTION_CACHE = {"Cache-Control": "public, max-age=86400, stale-while-revalidate=604800"}
+SEARCH_SOURCES = {"bhagavad-gita", "valmiki-ramayana", "vishnu-purana"}
 COUNTS = [47, 72, 43, 42, 29, 47, 30, 28, 34, 42, 55, 20, 35, 27, 20, 24, 28, 78]
 
 
@@ -140,6 +139,7 @@ def create_app(store=None, embeddings=None, generation=None, http_client=None):
         return JSONResponse(
             {
                 "status": "ok",
+                "release": os.getenv("RENDER_GIT_COMMIT") or os.getenv("GIT_COMMIT"),
                 "timestamp": datetime.now(timezone.utc)
                 .isoformat(timespec="milliseconds")
                 .replace("+00:00", "Z"),
@@ -221,7 +221,7 @@ def create_app(store=None, embeddings=None, generation=None, http_client=None):
         if daily.get("day") != day:
             if not await daily_flight.run(str(day), load):
                 return error("Internal server error.", 503)
-        return JSONResponse({"verse": daily["verse"]}, headers=READ_CACHE)
+        return JSONResponse({"verse": daily["verse"]})
 
     @app.get("/api/verses/ramayana/{kanda}/{sarga}")
     async def ramayana(kanda: str, sarga: str):
@@ -245,7 +245,7 @@ def create_app(store=None, embeddings=None, generation=None, http_client=None):
             (public(v) for v in verses),
             key=lambda v: (v.get("chapterNumber", 0), v.get("verseNumber", 0)),
         )
-        return JSONResponse({"verses": verses}, headers=READ_CACHE)
+        return JSONResponse({"verses": verses})
 
     @app.get("/api/verses/source/{source_id}")
     async def source_route(source_id: str):
@@ -262,9 +262,7 @@ def create_app(store=None, embeddings=None, generation=None, http_client=None):
         if not verse:
             return error("Verse not found.", 404)
         try:
-            return JSONResponse(
-                {"content": await translation.translate(verse, language)}, headers=SECTION_CACHE
-            )
+            return JSONResponse({"content": await translation.translate(verse, language)})
         except Exception:
             return error(
                 "The requested translation is temporarily unavailable.",
@@ -279,11 +277,7 @@ def create_app(store=None, embeddings=None, generation=None, http_client=None):
         if len(doc_id) > 256:
             return error("Invalid verse ID.")
         value = await store.get_doc("verses", doc_id)
-        return (
-            JSONResponse(public(value), headers=READ_CACHE)
-            if value
-            else error("Verse not found.", 404)
-        )
+        return JSONResponse(public(value)) if value else error("Verse not found.", 404)
 
     @app.get("/api/search")
     async def search(request: Request):
@@ -303,8 +297,20 @@ def create_app(store=None, embeddings=None, generation=None, http_client=None):
         ):
             return error("Limit must be an integer from 1 to 20.")
         limit = int(limit or "10")
+        sources = request.query_params.getlist("source")
+        if len(sources) > 1 or sources and sources[0] not in SEARCH_SOURCES:
+            return error("Unknown search source.")
+        source = sources[0] if sources else None
         vector = await embeddings.aembed_query(query)
-        results = await store.nearest(vector, min(limit * 2, 20))
+        candidate_limit = 20 if source else min(limit * 2, 20)
+        if source and enabled("SEARCH_SOURCE_VECTOR_INDEX_ENABLED"):
+            try:
+                results = await store.nearest(vector, candidate_limit, source=source)
+            except FailedPrecondition:
+                # An index may still be building in staging or production.
+                results = await store.nearest(vector, candidate_limit)
+        else:
+            results = await store.nearest(vector, candidate_limit)
         gita = re.search(r"chapter\s+(\d+)(?:\s*,?\s*|\s+and\s+)verse\s+(\d+)", query, re.I)
         ram = re.search(
             r"kanda\s+(\d+)(?:\s*,?\s*|\s+and\s+)sarga\s+(\d+)(?:\s*,?\s*|\s+and\s+)(?:shloka|verse)\s+(\d+)",
@@ -324,7 +330,10 @@ def create_app(store=None, embeddings=None, generation=None, http_client=None):
             if exact:
                 results = [retrieved(exact[0])] + [v for v in results if v["id"] != exact[0]["id"]]
         values = [
-            summary(v) for v in results if v.get("similarity", 0) >= (0.35 if devanagari else 0.55)
+            summary(v)
+            for v in results
+            if v.get("similarity", 0) >= (0.35 if devanagari else 0.55)
+            and (not source or (v.get("source_id") or v["id"].split("_", 1)[0]) == source)
         ][:limit]
         return {"query": query, "total": len(values), "results": values}
 
@@ -451,7 +460,7 @@ def create_app(store=None, embeddings=None, generation=None, http_client=None):
             }
             for p in corpus["parts"]
         ]
-        return JSONResponse({**metadata, "parts": parts}, headers=PURANA_CACHE)
+        return JSONResponse({**metadata, "parts": parts})
 
     def find_part(value):
         try:
@@ -469,7 +478,6 @@ def create_app(store=None, embeddings=None, generation=None, http_client=None):
                 **metadata,
                 "part": {**value, "sections": [section_summary(s) for s in value["sections"]]},
             },
-            headers=PURANA_CACHE,
         )
 
     @app.get("/api/vishnu-purana/{part_number}/{section_number}")
@@ -513,7 +521,6 @@ def create_app(store=None, embeddings=None, generation=None, http_client=None):
                 "previous": section_summary(previous) if previous else None,
                 "next": section_summary(following) if following else None,
             },
-            headers=SECTION_CACHE,
         )
 
     @app.get("/robots.txt")

@@ -5,7 +5,8 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "test": "npm run test:narration && npm run test:reader && npm run test:landing && npm run test:storage",
+    "test": "npm run test:narration && npm run test:reader && npm run test:landing && npm run test:storage && npm run test:gita-life",
+    "test:gita-life": "node --test src/utils/gitaLifeSearch.test.js",
     "test:storage": "node --test src/utils/appUpdate.test.js src/utils/localDb.test.js",
     "test:landing": "node --test src/pages/landingRendering.test.js",
     "test:reader": "node --test src/utils/reader.test.js src/components/readerRendering.test.js",
@@ -13,7 +14,7 @@
     "dev": "vite",
     "prebuild": "node scripts/generate-sitemap.js",
     "build": "vite build",
-    "postbuild": "node scripts/generate-static-pages.js",
+    "postbuild": "node scripts/generate-static-pages.js && node scripts/verify-release.mjs",
     "build:android": "vite build --mode android",
     "android:sync": "npm run build:android && cap sync android",
     "android:open": "cap open android",

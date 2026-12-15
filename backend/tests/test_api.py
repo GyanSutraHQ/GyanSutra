@@ -78,7 +78,7 @@ async def test_reading_routes_strip_embeddings_and_keep_source_alias(client, sto
     ]:
         result = await client.get(path)
         assert result.status_code == 200 and "embedding" not in result.text
-        assert "stale-while-revalidate" in result.headers["cache-control"]
+        assert result.headers["cache-control"] == "no-store"
 
 
 async def test_daily_verse_one_database_read_per_day(client, store):
@@ -272,3 +272,36 @@ async def test_narration_disconnect_cancels_transport_and_releases_capacity(
         )
         assert result.status_code == 499
         assert cancelled.is_set() and app.state.narration.in_flight == 0
+
+
+async def test_search_source_filtered_before_result_limit(client, store):
+    store.nearest.return_value = [
+        {**VERSE, "id": "vishnu-purana_1_1_1", "source_id": "vishnu-purana", "similarity": 0.95},
+        VERSE.copy(),
+    ]
+    result = await client.get(
+        "/api/search", params={"q": "duty", "limit": 1, "source": "bhagavad-gita"}
+    )
+    assert result.status_code == 200
+    assert [v["id"] for v in result.json()["results"]] == [VERSE["id"]]
+    assert store.nearest.await_args.args[1] == 20
+    invalid = await client.get("/api/search", params={"q": "duty", "source": "other"})
+    assert invalid.status_code == 400
+
+
+async def test_search_source_vector_index_opt_in(client, store, monkeypatch):
+    monkeypatch.setenv("SEARCH_SOURCE_VECTOR_INDEX_ENABLED", "true")
+    result = await client.get("/api/search", params={"q": "duty", "source": "bhagavad-gita"})
+    assert result.status_code == 200
+    assert store.nearest.await_args.kwargs == {"source": "bhagavad-gita"}
+
+
+async def test_fresh_web_reader_api_and_github_mirror(client, store, monkeypatch):
+    monkeypatch.setenv("RENDER_GIT_COMMIT", "release-test")
+    store.get_doc.return_value = VERSE.copy()
+    mirror = "https://gyansutrahq.github.io"
+    result = await client.get(f"/api/verses/{VERSE['id']}", headers={"Origin": mirror})
+    assert result.status_code == 200
+    assert result.headers["access-control-allow-origin"] == mirror
+    assert result.headers["cache-control"] == "no-store"
+    assert (await client.get("/health")).json()["release"] == "release-test"

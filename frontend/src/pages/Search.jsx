@@ -3,7 +3,7 @@
  */
 
 import { useState, useEffect } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useSearchParams, useNavigate } from 'react-router-dom';
 import { searchVerses } from '../services/api';
 import IlluminatedVerseCard from '../components/IlluminatedVerseCard';
 import SearchBar from '../components/SearchBar';
@@ -11,6 +11,10 @@ import LoadingSpinner from '../components/LoadingSpinner';
 import AnimatedButton from '../components/AnimatedButton';
 import useLanguage from '../i18n/useLanguage';
 import SEOHead from '../components/SEO/SEOHead';
+import { GitaLifeBrowse, GitaLifeMatches } from '../components/GitaLifeSearch';
+import {
+  exactGitaReference, findLifeTopics, resultScope, resultUrl, scopeSearch, scriptureFilters, searchUrl,
+} from '../utils/gitaLifeSearch';
 
 import './Search.css';
 
@@ -28,8 +32,12 @@ export default function Search() {
   const labels = SEARCH_COPY[language] || SEARCH_COPY.en;
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const q = searchParams.get('q') || '';
-  const filter = searchParams.get('filter') || 'all'; // 'all', 'gita', 'ramayana'
+  const q = (searchParams.get('q') || '').trim();
+  const filter = scopeSearch(searchParams.get('filter'));
+  const allowsGita = filter === 'all' || filter === 'gita';
+  const exact = allowsGita ? exactGitaReference(q) : null;
+  const hasExact = Boolean(exact);
+  const matches = allowsGita && !hasExact ? findLifeTopics(q) : [];
 
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -37,7 +45,7 @@ export default function Search() {
   const [searched, setSearched] = useState(false);
 
   useEffect(() => {
-    if (!q || q.length < 3) {
+    if (!q || q.length < 3 || hasExact) {
       setResults([]);
       setError(null);
       setSearched(false);
@@ -49,7 +57,7 @@ export default function Search() {
     setSearched(true);
     let cancelled = false;
 
-    searchVerses(q)
+    searchVerses(q, 20, filter)
       .then((data) => {
         if (!cancelled) setResults(data.results || []);
       })
@@ -63,13 +71,14 @@ export default function Search() {
     return () => {
       cancelled = true;
     };
-  }, [q]);
+  }, [q, hasExact, filter]);
 
-  const displayedResults = results.filter(v => {
-    if (filter === 'gita') return !v.id?.includes('ramayana');
-    if (filter === 'ramayana') return v.id?.includes('ramayana');
-    return true;
-  });
+  const displayedResults = results.filter(v => filter === 'all' || resultScope(v) === filter);
+  const puranaName = {
+    en: 'Vishnu Purana', hi: 'विष्णु पुराण', bn: 'বিষ্ণু পুরাণ', mr: 'विष्णु पुराण', te: 'విష్ణు పురాణం', ta: 'விஷ்ணு புராணம்',
+  }[language] || 'Vishnu Purana';
+
+  if (exact?.url) return <Navigate to={exact.url} replace />;
 
   return (
     <main className="search-page">
@@ -81,12 +90,13 @@ export default function Search() {
       />
       <header className="search-page__header">
         <h1 className="search-page__heading">{labels.title}</h1>
-        <SearchBar autoFocus={!q} placeholder={labels.placeholder} />
+        <SearchBar autoFocus={!q} placeholder={labels.placeholder} initialQuery={q} filter={filter} />
         
         <div className="search-page__filters" style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', marginTop: '1.5rem' }}>
-          {['all', 'gita', 'ramayana'].map(f => (
+          {scriptureFilters.map(f => (
             <AnimatedButton
               key={f}
+              aria-pressed={filter === f}
               onClick={() => {
                 const params = new URLSearchParams(searchParams);
                 params.set('filter', f);
@@ -106,19 +116,24 @@ export default function Search() {
                 transition: 'all 0.2s'
               }}
             >
-              {f === 'all' ? labels.all : f === 'gita' ? (language === 'en' ? 'Bhagavad Gita' : t('heroTitleHighlight')) : t('ramayana')}
+              {f === 'all' ? labels.all : f === 'gita' ? (language === 'en' ? 'Bhagavad Gita' : t('heroTitleHighlight')) : f === 'ramayana' ? t('ramayana') : puranaName}
             </AnimatedButton>
           ))}
         </div>
       </header>
 
-      {/* Results */}
+      {exact && !exact.url && <p className="search-page__error" role="status" lang="en">
+        Gita {exact.chapter}.{exact.verse} does not exist in this edition. <Link to="/bhagavad-gita">Browse Gita chapters</Link>.
+      </p>}
+      {!q && allowsGita && <GitaLifeBrowse filter={filter} />}
+      <GitaLifeMatches matches={matches} />
+      {/* General scripture results are supplemental to the editorial matches. */}
       <div className="search-page__results">
-        {loading && (
+        {!exact && loading && (
           <LoadingSpinner size="medium" text={labels.searching} />
         )}
 
-        {!loading && searched && !error && displayedResults.length === 0 && (
+        {!exact && !matches.length && !loading && searched && !error && displayedResults.length === 0 && (
           <div className="search-page__empty">
             <p className="search-page__empty-text">
               {labels.none} “<strong>{q}</strong>”
@@ -143,13 +158,13 @@ export default function Search() {
           </div>
         )}
 
-        {!loading && error && (
+        {!exact && !matches.length && !loading && error && (
           <div className="search-page__error" role="alert">
             <p>{labels.failed}</p>
           </div>
         )}
 
-        {!loading && searched && !error && displayedResults.length > 0 && (
+        {!exact && !loading && searched && !error && displayedResults.length > 0 && (
           <>
             <p className="search-page__meta">
               {displayedResults.length} {t('verse')} {labels.match} “<em>{q}</em>”, {labels.ordered}
@@ -161,7 +176,7 @@ export default function Search() {
                     verse={verse}
                     variant="compact"
                     similarity={verse.similarity}
-                    onClick={(v) => navigate(`/verses/${v.id}`)}
+                    onClick={(v) => navigate(resultUrl(v))}
                   />
                 </div>
               ))}
@@ -180,7 +195,7 @@ export default function Search() {
                   key={s}
                   className="active-press stagger-item search-page__suggestion"
                   style={{ '--stagger-idx': idx }}
-                  onClick={() => navigate(`/search?q=${encodeURIComponent(s)}`)}
+                  onClick={() => navigate(searchUrl(s, filter))}
                 >
                   {s}
                 </AnimatedButton>

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import './GitaStudy.css';
+import GitaPassageDiagram from './GitaPassageDiagram';
 
 const studies = [
   {
@@ -54,7 +55,7 @@ export function GitaStudyFigure({ chapter, verse }) {
     </figure>;
   }
   const study = studies.find(item => item.chapter === Number(chapter) && item.verse === Number(verse));
-  if (!study) return null;
+  if (!study) return <GitaPassageDiagram chapter={chapter} verse={verse} />;
   return <figure className="gita-study-figure" lang="en">
     <img src={imagePath(study)} width="480" height="490" loading="lazy" alt={study.alt} />
     <figcaption>

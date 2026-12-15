@@ -125,3 +125,53 @@ test('initAppUpdate reloads when server version.json differs from running build'
   assert.equal(reloads, 1);
   cleanup();
 });
+
+test('resume checks for a new release without disturbing an in-progress input', async () => {
+  const windowEvents = new Map();
+  const documentEvents = new Map();
+  const callbacks = [];
+  let reloads = 0;
+  let requests = 0;
+  const map = new Map();
+  const win = {
+    location: { origin: 'https://example.test', reload: () => { reloads++; } },
+    sessionStorage: {
+      getItem: (key) => map.get(key) ?? null,
+      setItem: (key, value) => map.set(key, value),
+    },
+    setTimeout: (fn) => (callbacks.push(fn), callbacks.length),
+    clearTimeout: () => {},
+    setInterval: () => 1,
+    clearInterval: () => {},
+    addEventListener: (name, fn) => windowEvents.set(name, fn),
+    removeEventListener: (name) => windowEvents.delete(name),
+  };
+  const doc = {
+    visibilityState: 'visible',
+    activeElement: { tagName: 'INPUT' },
+    addEventListener: (name, fn) => documentEvents.set(name, fn),
+    removeEventListener: (name) => documentEvents.delete(name),
+  };
+  const nav = { onLine: false };
+  const cleanup = initAppUpdate({ win, doc, nav, baseUrl: '/GyanSutra/', currentVersion: 'release-old',
+    fetchFn: async (url, options) => {
+      requests++;
+      assert.match(url, /^\/GyanSutra\/version\.json\?t=/);
+      assert.equal(options.cache, 'no-store');
+      return { ok: true, json: async () => ({ version: 'release-new' }) };
+    },
+  });
+  windowEvents.get('pageshow')({ persisted: true });
+  assert.equal(requests, 0);
+  nav.onLine = true;
+  windowEvents.get('online')();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(requests, 1);
+  assert.equal(reloads, 0);
+  doc.activeElement = { tagName: 'BODY' };
+  documentEvents.get('focusout')();
+  callbacks.at(-1)();
+  assert.equal(reloads, 1);
+  cleanup();
+  assert.equal(windowEvents.size, 0);
+});

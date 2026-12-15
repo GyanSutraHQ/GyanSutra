@@ -68,7 +68,9 @@ class ScriptureStore:
             query = query.limit(limit)
         return [{"id": snap.id, **snap.to_dict()} async for snap in query.stream()]
 
-    async def nearest(self, vector: list[float], top_k: int = 8) -> list[dict]:
+    async def nearest(
+        self, vector: list[float], top_k: int = 8, source: str | None = None
+    ) -> list[dict]:
         if (
             len(vector) != DIMENSIONS
             or not all(math.isfinite(v) for v in vector)
@@ -77,16 +79,15 @@ class ScriptureStore:
             raise ValueError(
                 f"Query vector must contain exactly {DIMENSIONS} finite, non-zero values."
             )
-        query = (
-            self.client.collection("verses")
-            .select(FIELDS + ["_distance"])
-            .find_nearest(
-                vector_field="embedding",
-                query_vector=Vector(vector),
-                limit=min(max(top_k, 1), 20),
-                distance_measure=DistanceMeasure.COSINE,
-                distance_result_field="_distance",
-            )
+        collection = self.client.collection("verses").select(FIELDS + ["_distance"])
+        if source:
+            collection = collection.where(filter=FieldFilter("source_id", "==", source))
+        query = collection.find_nearest(
+            vector_field="embedding",
+            query_vector=Vector(vector),
+            limit=min(max(top_k, 1), 20),
+            distance_measure=DistanceMeasure.COSINE,
+            distance_result_field="_distance",
         )
         return [
             retrieved(

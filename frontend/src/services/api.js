@@ -83,6 +83,7 @@ async function request(path, options = {}) {
       ? { ...options.headers }
       : { 'Content-Type': 'application/json', ...options.headers },
     ...options,
+    ...(method === 'GET' && !IS_ANDROID_BUILD ? { cache: 'no-store' } : {}),
   });
 
   if (!res.ok) {
@@ -124,8 +125,13 @@ export const getLocalizedVerse = (id, language) => {
 };
 
 // ── Search ────────────────────────────────────────────────────────────────────
-export const searchVerses = (q, limit = 10) =>
-  request(`/search?q=${encodeURIComponent(q)}&limit=${limit}`);
+const searchSources = { gita: 'bhagavad-gita', ramayana: 'valmiki-ramayana', vishnu: 'vishnu-purana' };
+
+export const searchVerses = (q, limit = 10, filter = 'all') => {
+  const params = new URLSearchParams({ q, limit });
+  if (searchSources[filter]) params.set('source', searchSources[filter]);
+  return request(`/search?${params}`);
+};
 
 // ── Ask (RAG) ─────────────────────────────────────────────────────────────────
 export const askQuestion = (question, history = [], contextIds = [], language = 'en') =>

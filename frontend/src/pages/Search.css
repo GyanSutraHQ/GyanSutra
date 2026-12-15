@@ -120,3 +120,19 @@
     min-height: 44px;
   }
 }
+
+.life-search { display: grid; gap: .8rem; margin-block: 1.5rem 2rem; }
+.life-search h2 { font-size: 1.35rem; }
+.life-search p { color: var(--text-secondary); }
+.life-search__domains { display: grid; gap: .55rem; }
+.life-search__domains details, .life-search__match {
+  padding: .8rem 1rem; border: 1px solid var(--border); border-radius: .65rem;
+}
+.life-search__domains summary { cursor: pointer; padding-block: .4rem; font-weight: 600; }
+.life-search__domains li { margin-block: .55rem; }
+.life-search__match { display: grid; gap: .45rem; }
+.life-search__verses { display: flex; flex-wrap: wrap; gap: .4rem; padding: 0; list-style: none; }
+.life-search__verses a {
+  display: grid; place-content: center; min-height: 44px; min-width: 52px;
+  padding-inline: .3rem; border: 1px solid var(--border); border-radius: .4rem;
+}

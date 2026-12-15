@@ -36,3 +36,28 @@
 .gita-sequence ol { display: flex; flex-wrap: wrap; align-items: baseline; list-style: none; gap: .35rem .55rem; padding: 0; margin: .5rem 0 1rem; }
 .gita-sequence li { font-weight: 600; }
 .gita-sequence li + li::before { content: '→' / ''; margin-right: .55rem; color: var(--accent); }
+
+.gita-passage-diagram {
+  margin: 1.5rem 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: .85rem;
+}
+.gita-passage-diagram svg {
+  display: block;
+  width: 100%;
+  max-height: 18rem;
+  color: #f8daa0;
+  background: radial-gradient(ellipse at 50% 38%, #583843 0%, #29213e 55%, #171a28 100%);
+}
+.gita-passage-diagram svg text {
+  fill: currentColor;
+  font-size: 13px;
+}
+.gita-passage-diagram__ring { fill: none; stroke: currentColor; opacity: .27; }
+.gita-passage-diagram__motif { fill: none; stroke: currentColor; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.gita-passage-diagram__track { stroke: currentColor; opacity: .35; }
+.gita-passage-diagram__section { stroke: currentColor; stroke-width: 4; stroke-linecap: round; }
+.gita-passage-diagram__point { fill: currentColor; stroke: #29213e; stroke-width: 2; }
+.gita-passage-diagram figcaption { display: grid; gap: .3rem; padding: 1rem 1.25rem; }
+.gita-passage-diagram figcaption small, .gita-passage-diagram figcaption span { color: var(--text-secondary); }

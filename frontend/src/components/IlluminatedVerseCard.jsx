@@ -39,6 +39,7 @@ import useLocalizedVerse, { GENERATED_LANGUAGES } from '../hooks/useLocalizedVer
 import { originalMeaning } from '../utils/originalMeanings';
 import { scriptureLines } from '../utils/readableText';
 import originalMeanings from '../data/originalMeanings.json';
+import { cleanLegacyGitaTranslation } from '../utils/gitaLifeSearch';
 import { GitaStudyFigure } from './GitaStudy';
 import ReaderPreferences from './ReaderPreferences';
 import useReaderPreferences from '../hooks/useReaderPreferences';
@@ -294,7 +295,7 @@ export default function IlluminatedVerseCard({
   const sourceLanguage = language === 'hi' && translationHindi
     ? 'hindi'
     : translationEnglish ? 'english' : 'hindi';
-  const sourceTranslation = sourceLanguage === 'hindi' ? translationHindi : translationEnglish;
+  const sourceTranslation = sourceLanguage === 'hindi' ? translationHindi : cleanLegacyGitaTranslation(id, translationEnglish);
   const sourceExplanation = sourceLanguage === 'hindi' ? explanationHindi : explanationEnglish;
   const contentLanguage = localizedContent
     ? CONTENT_LANGUAGE_NAMES[language]

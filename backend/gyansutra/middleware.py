@@ -15,6 +15,7 @@ DEFAULT_ORIGINS = {
     "https://www.gyansutraapp.com",
     "https://gyansutraapp.pages.dev",
     "https://santanu-sp.github.io",
+    "https://gyansutrahq.github.io",
     "https://localhost",
     "http://localhost:5173",
     "http://localhost:3001",
@@ -55,6 +56,12 @@ class ApiMiddleware:
         origin = headers.get("origin")
         allowed = not origin or "*" in self.origins or origin.rstrip("/") in self.origins
         extra = {}
+        # API reading routes have stable URLs while their content can change.
+        # Set this in middleware so new routes cannot accidentally go stale.
+        if scope["method"] in {"GET", "HEAD"} and (
+            scope["path"] == "/api" or scope["path"].startswith("/api/")
+        ):
+            extra["cache-control"] = "no-store"
         response_started = False
         if origin and allowed:
             extra.update(

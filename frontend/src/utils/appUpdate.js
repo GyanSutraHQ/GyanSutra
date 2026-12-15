@@ -1,8 +1,7 @@
-import { clearStaleAppShell } from './chunkRecovery.js';
-
 export const UPDATE_RELOAD_KEY = 'gyansutra_update_reload_at';
 export const RELOAD_COOLDOWN_MS = 15_000;
-export const VERSION_CHECK_THROTTLE_MS = 30_000;
+export const VERSION_CHECK_THROTTLE_MS = 15_000;
+export const VISIBLE_VERSION_POLL_MS = 60_000;
 
 export function isUserTyping(doc = typeof document !== 'undefined' ? document : null) {
   const active = doc?.activeElement;
@@ -47,77 +46,89 @@ export function initAppUpdate({
   let reloading = false;
   let pendingReloadOnBlur = false;
   let lastVersionCheck = 0;
+  let activeCheck = false;
+  let disposed = false;
 
-  const scheduleOrReloadNow = async ({ clearCaches = false } = {}) => {
-    if (reloading) return false;
+  const scheduleOrReloadNow = () => {
+    if (disposed || reloading || nav?.onLine === false) return false;
     if (isUserTyping(doc)) {
       pendingReloadOnBlur = true;
       return false;
     }
     if (!canAutoReload(win.sessionStorage)) return false;
     reloading = true;
-    if (clearCaches) {
-      try {
-        await clearStaleAppShell({ includeHtml: true, unregister: false });
-      } catch {
-        // Proceed with reload even if cache cleanup throws.
-      }
-    }
-    win.location.reload();
+    win.location.reload(); // preserves pathname, query, and fragment
     return true;
   };
 
+  let blurTimerId = null;
   const handleBlur = () => {
-    if (!pendingReloadOnBlur || isUserTyping(doc)) return;
-    pendingReloadOnBlur = false;
-    void scheduleOrReloadNow({ clearCaches: true });
+    if (!pendingReloadOnBlur) return;
+    if (blurTimerId !== null) win.clearTimeout(blurTimerId);
+    blurTimerId = win.setTimeout(() => {
+      blurTimerId = null;
+      if (isUserTyping(doc)) return;
+      pendingReloadOnBlur = false;
+      scheduleOrReloadNow();
+    }, 0);
   };
   doc.addEventListener('focusout', handleBlur);
 
   const sw = nav?.serviceWorker;
-  const hadController = Boolean(sw?.controller);
+  let hadController = Boolean(sw?.controller);
   const handleControllerChange = () => {
-    if (!hadController) return;
-    void scheduleOrReloadNow({ clearCaches: false });
+    if (hadController) scheduleOrReloadNow();
+    hadController = Boolean(sw?.controller);
   };
   sw?.addEventListener?.('controllerchange', handleControllerChange);
 
+  const updateWorker = async () => {
+    if (!sw?.getRegistration) return;
+    try {
+      const scope = new URL(baseUrl, win.location.origin).href;
+      const registration = await sw.getRegistration(scope);
+      await registration?.update();
+    } catch {
+      // The version check can succeed without a service worker.
+    }
+  };
+
   const checkForUpdates = async (force = false) => {
     const now = Date.now();
-    if (!force && now - lastVersionCheck < VERSION_CHECK_THROTTLE_MS) return false;
+    if (disposed || reloading || activeCheck || nav?.onLine === false
+      || (!force && now - lastVersionCheck < VERSION_CHECK_THROTTLE_MS)) return false;
     lastVersionCheck = now;
-
-    if (sw?.getRegistration) {
-      try {
-        const scope = new URL(baseUrl, win.location.origin).href;
-        const reg = await sw.getRegistration(scope);
-        await reg?.update();
-      } catch {
-        // Ignore offline SW update check failures.
-      }
-    }
-
-    if (!currentVersion || !fetchFn) return false;
+    activeCheck = true;
+    // Don't block the network-only version probe on a slow worker update.
+    void updateWorker();
     try {
+      if (!currentVersion || !fetchFn) return false;
       const normalizedBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
-      const response = await fetchFn(`${normalizedBase}version.json?t=${now}`, { cache: 'no-store' });
+      const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+        ? AbortSignal.timeout(8000) : undefined;
+      const response = await fetchFn(`${normalizedBase}version.json?t=${now}`, { cache: 'no-store', signal });
       if (!response?.ok) return false;
       const payload = await response.json();
-      if (shouldReloadForVersion(currentVersion, payload?.version)) {
-        return await scheduleOrReloadNow({ clearCaches: true });
-      }
+      return shouldReloadForVersion(currentVersion, payload?.version) && scheduleOrReloadNow();
     } catch {
-      // Offline or transient CDN blip; keep current view uninterrupted.
+      // No fresh response. Don't reload a working tab into an outage.
+      return false;
+    } finally {
+      activeCheck = false;
     }
-    return false;
   };
 
   const handleVisibilityChange = () => {
-    if (doc.visibilityState === 'visible') {
-      void checkForUpdates(false);
-    }
+    if (doc.visibilityState === 'visible') void checkForUpdates(false);
+  };
+  const handleOnline = () => { void checkForUpdates(true); };
+  const handlePageShow = (event) => {
+    if (event.persisted) void checkForUpdates(true);
   };
   doc.addEventListener('visibilitychange', handleVisibilityChange);
+  win.addEventListener?.('focus', handleVisibilityChange);
+  win.addEventListener?.('online', handleOnline);
+  win.addEventListener?.('pageshow', handlePageShow);
 
   let idleId = null;
   let initialTimerId = null;
@@ -130,9 +141,14 @@ export function initAppUpdate({
     if (doc.visibilityState === 'visible') {
       void checkForUpdates(false);
     }
-  }, 5 * 60_000);
+  }, VISIBLE_VERSION_POLL_MS);
 
   return () => {
+    disposed = true;
+    if (blurTimerId !== null) win.clearTimeout(blurTimerId);
+    win.removeEventListener?.('focus', handleVisibilityChange);
+    win.removeEventListener?.('online', handleOnline);
+    win.removeEventListener?.('pageshow', handlePageShow);
     doc.removeEventListener('focusout', handleBlur);
     doc.removeEventListener('visibilitychange', handleVisibilityChange);
     sw?.removeEventListener?.('controllerchange', handleControllerChange);

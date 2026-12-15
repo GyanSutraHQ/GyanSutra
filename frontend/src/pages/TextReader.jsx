@@ -186,6 +186,11 @@ export default function TextReader() {
           )}
         </header>
 
+        <section className="text-reader__life-callout" lang="en">
+          <h2>What does the Gita say about my situation?</h2>
+          <p>Find passages for study, decisions, relationships, emotions, and daily practice.</p>
+          <Link to="/search?filter=gita">Explore daily-life topics →</Link>
+        </section>
         <GitaStudyGallery />
 
         {/* Chapter jump */}
